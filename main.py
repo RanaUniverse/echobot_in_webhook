@@ -1,19 +1,19 @@
 """
 Simple Bot to reply to Telegram messages.
 
-First, a few handler functions are defined. Then, those functions are passed to
-the Application and registered at their respective places.
-Then, the bot is started and runs until we press Ctrl-C on the command line.
-
-Usage:
-Basic Echobot example, repeats messages.
-Press Ctrl-C on the command line or send a signal to the process to stop the
-bot.
+This Echobot Example i keep to make multiple bots running here
+form this single module
+Bot Tokens need to pass as list of bot-tokens
 """
 
+import asyncio
+import signal
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import logging
+import os
+from typing import Any, TypeAlias
+
 
 from telegram import ForceReply, Update
 from telegram.ext import (
@@ -32,43 +32,76 @@ from config import settings
 
 #
 
+
+BotAppication: TypeAlias = Application[
+    Any,
+    Any,
+    Any,
+    Any,
+    Any,
+    Any,
+]
+
 BOT_TOKEN = settings.bot_token.get_secret_value()
 
 
-# Enable logging
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
 )
-# set higher logging level for httpx to avoid all GET and POST requests being logged
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 logger = logging.getLogger(__name__)
 
 
-# Define a few command handlers. These usually take the two arguments update and
-# context.
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Send a message when the command /start is issued."""
+    """
+    Send a message when the command /start is issued.
+    """
+    message = update.effective_message
+    chat = update.effective_chat
     user = update.effective_user
-    await update.message.reply_html(
-        rf"Hi {user.mention_html()}!",
+    if not message or not chat or not user:
+        return
+
+    await message.reply_html(
+        f"Hi {user.mention_html()}!",
         reply_markup=ForceReply(selective=True),
     )
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Send a message when the command /help is issued."""
-    await update.message.reply_text("Help!")
+    """
+    Send a message when the command /help is issued.
+    """
+    message = update.effective_message
+    chat = update.effective_chat
+    user = update.effective_user
+    if not message or not chat or not user:
+        return
+
+    await message.reply_text("Help!")
 
 
 async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Echo the user message."""
-    await update.message.reply_text(update.message.text)
+    """
+    Echo the user message with capital.
+    """
+    message = update.effective_message
+    chat = update.effective_chat
+    user = update.effective_user
+    if not message or not chat or not user:
+        return
+
+    await message.reply_text(message.text.upper())  # type: ignore
 
 
+# Some Nofity i use for bot start or shut down
 async def notify_admin_on_startup(
-    application: Application,  # type: ignore #TODO
+    application: BotAppication,
 ) -> None:
+
+    pid = os.getpid()
+
     local_api = settings.bot_local_api
 
     if local_api.enabled:
@@ -91,7 +124,8 @@ async def notify_admin_on_startup(
         f"<b>Bot API mode:</b> {api_mode}\n"
         f"<b>Local API server:</b> {api_server}\n"
         f"<b>Local mode:</b> {local_mode}\n"
-        "<b>Polling:</b> About to start\n"
+        f"<b>Polling:</b> About to start\n"
+        f"<b>PID:</b> <code>{pid}</code>\n"
     )
     if settings.bot_startup_notify_enabled and settings.bot_owner_user_id:
         await application.bot.send_message(  # type: ignore #TODO
@@ -102,20 +136,48 @@ async def notify_admin_on_startup(
         print("Start notificaiton not send")
 
 
-def main() -> None:
+async def notify_admin_on_shutdown(app: BotAppication, reason: str) -> None:
+    if not (settings.bot_startup_notify_enabled and settings.bot_owner_user_id):
+        return
+    try:
+        await app.bot.send_message(
+            chat_id=settings.bot_owner_user_id,
+            text=(
+                f"🛑 <b>Bot @{app.bot.username} stopping</b>\n\n"
+                f"<b>Reason:</b> {reason}\n"
+                f"<b>PID:</b> <code>{os.getpid()}</code>"
+            ),
+        )
+    except Exception:
+        # never let a failed notification block cleanup
+        logger.exception("Shutdown notice failed for @%s", app.bot.username)
+
+
+async def stop_app(app: BotAppication, reason: str) -> None:
+    name = app.bot.username
+    try:
+        if app.updater and app.updater.running:
+            await app.updater.stop()
+            logger.info("@%s: polling stopped", name)
+        if app.running:
+            await app.stop()
+        await notify_admin_on_shutdown(app, reason)
+        await app.shutdown()
+        logger.info("@%s: shutdown complete", name)
+    except Exception:
+        logger.exception("@%s: error while stopping", name)
+
+
+def build_app(token: str) -> BotAppication:
+    """
+    Build one bot with all handlers. Same for every token.
+    """
 
     local_api = settings.bot_local_api
 
-    my_defaults = Defaults(
-        parse_mode=ParseMode.HTML,
-    )
     builder = (
-        ApplicationBuilder()
-        .defaults(my_defaults)
-        .token(BOT_TOKEN)
-        .post_init(notify_admin_on_startup)  # type: ignore
+        ApplicationBuilder().defaults(Defaults(parse_mode=ParseMode.HTML)).token(token)
     )
-
     if local_api.enabled:
         builder = (
             builder.base_url(f"{local_api.server_url}/bot")
@@ -123,17 +185,55 @@ def main() -> None:
             .local_mode(local_api.local_mode)
         )
 
-    application = builder.build()
+    app = builder.build()
 
-    # on different commands - answer in Telegram
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
+    return app
 
-    # on non command i.e message - echo the message on Telegram
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
 
-    # Run the bot until the user presses Ctrl-C
-    application.run_polling(allowed_updates=Update.ALL_TYPES)
+async def run_all() -> None:
+    apps = [build_app(t) for t in settings.bot_token_list]
+    initialized: list[BotAppication] = []
+
+    stop = asyncio.Event()
+    stop_reason = "normal exit"
+
+    def request_stop(sig: signal.Signals) -> None:
+        nonlocal stop_reason
+        stop_reason = f"received {sig.name}"
+        stop.set()
+
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, request_stop, sig)
+
+    try:
+        for i, app in enumerate(apps, start=1):
+            await app.initialize()
+            initialized.append(app)
+            logger.info("Initialized @%s (#%d)", app.bot.username, i)
+            await notify_admin_on_startup(app)
+
+        for app in apps:
+            assert app.updater is not None
+            await app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
+            await app.start()
+            logger.info("Bot @%s is live", app.bot.username)
+
+        await stop.wait()
+
+    except Exception as exc:
+        stop_reason = f"crash: {type(exc).__name__}"
+        raise
+    finally:
+        logger.info("Stopping %d bot(s): %s", len(initialized), stop_reason)
+        await asyncio.gather(*(stop_app(a, stop_reason) for a in initialized))
+
+
+def main() -> None:
+    asyncio.run(run_all())
 
 
 if __name__ == "__main__":

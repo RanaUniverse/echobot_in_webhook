@@ -50,6 +50,15 @@ class Settings(BaseSettings):
 
     bot_startup_notify_enabled: bool = True
     bot_owner_user_id: int
+    bot_tokens: SecretStr
+
+    @property
+    def bot_token_list(self) -> list[str]:
+        return [
+            t.strip()
+            for t in self.bot_tokens.get_secret_value().split(",")
+            if t.strip()
+        ]
 
 
 settings = Settings()  # type: ignore[call-arg]
