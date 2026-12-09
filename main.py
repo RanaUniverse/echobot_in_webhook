@@ -7,13 +7,15 @@ Bot Tokens need to pass as list of bot-tokens
 """
 
 import asyncio
+import json
 import signal
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import logging
 import os
 from typing import Any, TypeAlias
-
+from pathlib import Path
+import html
 
 from telegram import ForceReply, Update
 from telegram.ext import (
@@ -26,6 +28,7 @@ from telegram.ext import (
     Defaults,
 )
 from telegram.constants import ParseMode
+from telegram.error import NetworkError, InvalidToken
 
 
 from config import settings
@@ -52,6 +55,50 @@ BotAppication: TypeAlias = Application[
 BOT_TOKEN = settings.bot_token.get_secret_value()
 
 bots: dict[str, BotAppication] = {}  # username -> app
+bots_lock = asyncio.Lock()  # one add/remove at a time
+EXTRA_TOKENS_FILE = Path("extra_tokens.json")
+
+
+def load_extra_tokens() -> list[str]:
+    try:
+        return json.loads(EXTRA_TOKENS_FILE.read_text())
+    except FileNotFoundError:
+        return []
+
+
+def save_extra_tokens(tokens: list[str]) -> None:
+    EXTRA_TOKENS_FILE.write_text(json.dumps(tokens))
+    EXTRA_TOKENS_FILE.chmod(0o600)  # Owner only file permission
+
+
+async def quiet_cleanup(app: BotAppication) -> None:
+    try:
+        if app.updater and app.updater.running:
+            await app.updater.stop()
+        if app.running:
+            await app.stop()
+        await app.shutdown()
+    except Exception:
+        pass
+
+
+async def add_bot(token: str) -> BotAppication:
+    """Validate, start and register one bot. Raises on failure, leaving nothing running."""
+    async with bots_lock:
+        app = build_app(token)
+        try:
+            await app.initialize()  # token check happens here
+            if app.bot.username in bots:
+                raise ValueError("already running")
+
+            assert app.updater is not None
+            await app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
+            await app.start()
+        except BaseException:
+            await quiet_cleanup(app)
+            raise
+        bots[app.bot.username] = app
+        return app
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -94,6 +141,58 @@ async def echo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     await message.reply_text(message.text.upper())  # type: ignore
+
+
+async def clone_bot(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    user = update.effective_user
+    chat = update.effective_chat
+    if not message or not user or not chat:
+        return
+
+    async def reply(text: str) -> None:
+        await context.bot.send_message(chat_id=chat.id, text=text)
+
+    if user.id != settings.bot_owner_user_id:
+        await reply("Thanks YOu are not allowed to do bye")
+        return
+
+    if not context.args:
+        await reply(html.escape("Usage: /clone_bot <bot-token>"))
+        return
+
+    token = context.args[0]
+    try:
+        pass
+        # i will decide if i want to remove the msg or not
+        # await message.delete()            # remove the token from the chat history
+
+    except Exception:
+        pass
+
+    try:
+        app = await add_bot(token)
+    except InvalidToken:
+        await reply("❌ Invalid token")
+        return
+    except NetworkError:
+        await reply("❌ Network error, try again")
+        return
+    except ValueError as exc:
+        await reply(f"⚠️ {exc}")
+        return
+    except Exception as exc:
+        await reply(
+            f"❌ Failed: {type(exc).__name__}"
+        )  # never print str(exc): it can hold the token
+        return
+
+    extra = load_extra_tokens()
+    if token not in extra and token not in settings.bot_token_list:
+        extra.append(token)
+        save_extra_tokens(extra)
+
+    await reply(f"✅ @{app.bot.username} is live")
 
 
 # Some Nofity i use for bot start or shut down
@@ -192,6 +291,7 @@ def build_app(token: str) -> BotAppication:
     app.add_handler(CommandHandler("help", help_command))
     app.add_handler(CommandHandler("stopbot", stopbot))
     app.add_handler(CommandHandler("listbots", listbots))
+    app.add_handler(CommandHandler("clone_bot", clone_bot))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
     return app
 
@@ -226,11 +326,16 @@ async def listbots(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
     if not message or not user or user.id != settings.bot_owner_user_id:
         return
-    await message.reply_text("Running:\n" + "\n".join(f"@{n}" for n in bots))
+    stop_msg = f"To Stop any bot please write /stopbot :bot_username:"
+    await message.reply_text(
+        "Running:\n" + "\n".join(f"@{n}" for n in bots) + "\n" + stop_msg
+    )
 
 
 async def run_all() -> None:
-    apps = [build_app(t) for t in settings.bot_token_list]
+    tokens = list(dict.fromkeys(settings.bot_token_list + load_extra_tokens()))
+    apps = [build_app(t) for t in tokens]
+
     initialized: list[BotAppication] = []
 
     stop = asyncio.Event()

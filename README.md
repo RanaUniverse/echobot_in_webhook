@@ -6,3 +6,5 @@ For now all token should be good else it will not work
 /listbots
 
 This two commadn can help now to get the bot stop.
+
+/clone_bot <bot_id> from admins
