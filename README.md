@@ -1,0 +1,1 @@
+In this case i am changing the .env value and run the main.py in separate terminal instance which run separate PID.
