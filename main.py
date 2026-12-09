@@ -32,6 +32,13 @@ from config import settings
 
 #
 
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
+)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+logger = logging.getLogger(__name__)
+
 
 BotAppication: TypeAlias = Application[
     Any,
@@ -44,13 +51,7 @@ BotAppication: TypeAlias = Application[
 
 BOT_TOKEN = settings.bot_token.get_secret_value()
 
-
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
-)
-logging.getLogger("httpx").setLevel(logging.WARNING)
-
-logger = logging.getLogger(__name__)
+bots: dict[str, BotAppication] = {}  # username -> app
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -189,8 +190,43 @@ def build_app(token: str) -> BotAppication:
 
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("stopbot", stopbot))
+    app.add_handler(CommandHandler("listbots", listbots))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, echo))
     return app
+
+
+async def stopbot(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    user = update.effective_user
+    if not message or not user:
+        return
+
+    if user.id != settings.bot_owner_user_id:
+        await message.reply_text("Not Allowed")
+
+    if not context.args:
+        await message.reply_text("Usage: /stopbot :username:")
+        return
+
+    name = context.args[0].lstrip("@")
+    target = bots.get(name)
+    if not target:
+        await message.reply_text(f"Unknown bot: {name}")
+        return
+
+    await message.reply_text(f"Stopping @{name} ...")
+    # run in a separate task: a bot can't await its own shutdown inside its own handler
+    asyncio.create_task(stop_app(target, "stopped by owner command"))
+    bots.pop(name, None)
+
+
+async def listbots(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = update.effective_user
+    message = update.effective_message
+    if not message or not user or user.id != settings.bot_owner_user_id:
+        return
+    await message.reply_text("Running:\n" + "\n".join(f"@{n}" for n in bots))
 
 
 async def run_all() -> None:
@@ -214,6 +250,7 @@ async def run_all() -> None:
             await app.initialize()
             initialized.append(app)
             logger.info("Initialized @%s (#%d)", app.bot.username, i)
+            bots[app.bot.username] = app
             await notify_admin_on_startup(app)
 
         for app in apps:
