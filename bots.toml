@@ -1,0 +1,12 @@
+[defaults]
+notification_chat_id = 8176162859
+show_song_caption = true
+
+[bots.name1]
+start_video_file_id = "video_file_id_for_name1_bot"
+start_text="Welcome to First Bot"
+use_local_api=true
+
+[bots.name2]
+start_video_file_id = "video_file_for_name_2_bot"
+start_text="Welcome to this 2nd bot"

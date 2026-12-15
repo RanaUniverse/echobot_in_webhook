@@ -11,4 +11,4 @@ wheels/
 
 .env
 
-extra_tokens.json
+*tokens.json
