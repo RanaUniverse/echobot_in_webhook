@@ -1,6 +1,9 @@
 # config.py
 
+import logging
 from typing import Any
+from functools import lru_cache
+from pathlib import Path
 
 
 from pydantic import (
@@ -17,8 +20,7 @@ from pydantic_settings import (
     TomlConfigSettingsSource,
 )
 
-
-from log import logger
+logger = logging.getLogger(__name__)
 
 #
 
@@ -91,7 +93,7 @@ class Settings(BaseSettings):
         toml_file="bots.toml",
         extra="ignore",
     )
-
+    tokens_file: Path = Path("data/extra_tokens.json")
     owner_name: str = "Rana Universe Python Owner"
     bot_startup_notify_enabled: bool = True
     bot_owner_user_id: int = Field(
@@ -165,10 +167,14 @@ class Settings(BaseSettings):
         return self
 
 
-settings = Settings()  # type: ignore
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore
 
-if __name__ == "__main__":
-    print(settings)
-    x = settings.config_for("supravat")
-    print(x)
-    print(settings.can_use_local_api(x))
+
+# if __name__ == "__main__":
+#     settings = get_settings()
+#     print(settings)
+#     x = settings.config_for("supravat")
+#     print(x)
+#     print(settings.can_use_local_api(x))
