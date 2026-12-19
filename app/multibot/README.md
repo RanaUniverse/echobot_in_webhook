@@ -33,7 +33,7 @@ def build_manager() -> BotManager:
         CoreSettings(
             owner_id=123456789,                       # required
             register=register_all,                    # required
-            owner_name="Rana",
+            owner_name="Rana Universe",
             timezone="Asia/Kolkata",
             tokens_file=Path("data/extra_tokens.json"),
             env_tokens={"main": "123:ABC..."},        # name -> token
@@ -50,21 +50,33 @@ import signal
 from app.setup import build_manager
 
 
-async def run() -> None:
+async def run_all() -> None:
     manager = build_manager()
+
     stop = asyncio.Event()
+    stop_reason = "normal exit"
+
+    def request_stop(sig: signal.Signals) -> None:
+        nonlocal stop_reason
+        stop_reason = f"received {sig.name}"
+        stop.set()
+
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
+        loop.add_signal_handler(sig, request_stop, sig)
+
     try:
         await manager.start_all()
         if manager.running:
             await stop.wait()
+        else:
+            logger.error("No bot could be started")
     finally:
-        await manager.stop_all("normal exit")
+        await manager.stop_all(stop_reason)
 
 
-asyncio.run(run())
+
+asyncio.run(run_all())
 ```
 
 ## Admin commands (owner only)
