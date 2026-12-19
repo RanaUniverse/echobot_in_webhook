@@ -10,10 +10,7 @@ import asyncio
 import logging
 import signal
 
-from app.bot.core import state
-from app.bot.core.runner import start_all, stop_all
-from app.bot.core.state import running_bots
-from app.bot.handlers.register import register_all
+from app.bot.setup import build_manager
 from app.shared.config import get_settings
 from app.shared.log import setup_logging
 
@@ -28,6 +25,7 @@ settings = get_settings()
 
 
 async def run_all() -> None:
+    manager = build_manager()
 
     stop = asyncio.Event()
     stop_reason = "normal exit"
@@ -42,17 +40,16 @@ async def run_all() -> None:
         loop.add_signal_handler(sig, request_stop, sig)
 
     try:
-        await start_all()
-        if running_bots:
+        await manager.start_all()
+        if manager.running:
             await stop.wait()
         else:
             logger.error("No bot could be started")
     finally:
-        await stop_all(stop_reason)
+        await manager.stop_all(stop_reason)
 
 
 def main() -> None:
-    state.register_handlers = register_all
     asyncio.run(run_all())
 
 

@@ -4,13 +4,17 @@ app/bot/core/types.py
 Different types of import is here
 """
 
-from typing import Any, TypeAlias
+from typing import Any
 
 from telegram.ext import Application
 
 #
 
-BotApplication: TypeAlias = Application[
+type BotName = str
+type BotToken = str
+type TokenMap = dict[BotName, BotToken]
+
+type BotApplication = Application[
     Any,
     Any,
     Any,
