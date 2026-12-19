@@ -9,8 +9,7 @@ main.py passes register_all to the core.
 
 from telegram.ext import CommandHandler, MessageHandler, filters
 
-from app.bot.core.admin import register_admin
-from app.bot.core.types import BotApplication
+from app.multibot import register_admin, BotApplication
 from app.shared.config import get_settings
 
 from .commands import help_command, start

@@ -1,7 +1,7 @@
 """
-app/bot/core/models.py
+app/multibot/models.py
 
-Here is the main things use this to shows my data
+Main model will be here of this multibot
 """
 
 from collections.abc import Callable, Mapping

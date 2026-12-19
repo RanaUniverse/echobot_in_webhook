@@ -5,8 +5,8 @@ The only place that knows both worlds: your settings and the core.
 It turns your settings into plain CoreSettings and builds the manager.
 """
 
-from app.bot.core.manager import BotManager
-from app.bot.core.models import BotOptions, CoreSettings, LocalApi
+from app.multibot import BotManager, BotOptions, CoreSettings, LocalApi
+
 from app.bot.handlers.register import register_all
 from app.shared.config import get_settings
 

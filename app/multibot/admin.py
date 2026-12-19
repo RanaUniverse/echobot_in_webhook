@@ -1,4 +1,10 @@
 """
+app/multibot/admin.py
+
+How admin will access different bots setup
+"""
+
+"""
 app/bot/core/admin.py
 
 Owner-only commands to control the bots: list, start, stop, clone.
@@ -94,7 +100,8 @@ async def clone_bot(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     # keep the token out of the chat history
     try:
-        await message.delete()
+        # await message.delete()
+        await message.reply_text("You Can Now Delete This message to hide your Token")
     except Exception:
         pass
 

@@ -1,7 +1,7 @@
 """
-app/bot/core/types.py
+app/multibot/types.py
 
-Different types of import is here
+The types of things need for this multibot will be here
 """
 
 from typing import Any

@@ -1,5 +1,7 @@
 """
-app/bot/core/manager.py
+app/multibot/manager.py
+
+This will setup the main model connections
 
 This will do all thien thiens construct the thigns
 
@@ -28,7 +30,7 @@ from .types import BotApplication, BotName, BotToken, TokenMap
 #
 logger = logging.getLogger(__name__)
 
-NAME_RE = re.compile(r"[a-z0-9_]{1.32}")
+NAME_RE = re.compile(r"[a-z0-9_]{1,32}")
 
 
 class BotManager:
