@@ -10,12 +10,11 @@ main.py passes register_all to the core.
 from telegram.ext import CommandHandler, MessageHandler, filters
 
 from app.bot.core.types import BotApplication
+from app.shared.config import get_settings
 
 from .commands import help_command, start
 from .commands_admin import admin_help, clone_bot, listbots, startbot, stopbot
 from .handlers import echo
-
-from app.shared.config import get_settings
 
 #
 

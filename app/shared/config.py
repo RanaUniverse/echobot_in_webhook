@@ -1,24 +1,13 @@
 # config.py
 
 import logging
-from typing import Any
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
-
-from pydantic import (
-    Field,
-    SecretStr,
-    BaseModel,
-    ConfigDict,
-    model_validator,
-)
-from pydantic_settings import (
-    BaseSettings,
-    PydanticBaseSettingsSource,
-    SettingsConfigDict,
-    TomlConfigSettingsSource,
-)
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic_settings import (BaseSettings, PydanticBaseSettingsSource,
+                               SettingsConfigDict, TomlConfigSettingsSource)
 
 logger = logging.getLogger(__name__)
 

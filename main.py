@@ -7,16 +7,15 @@ Bot Tokens need to pass as list of bot-tokens
 """
 
 import asyncio
-import signal
 import logging
+import signal
 
-
-from app.shared.config import get_settings
-from app.shared.log import setup_logging
+from app.bot.core import state
 from app.bot.core.runner import start_all, stop_all
 from app.bot.core.state import running_bots
-from app.bot.core import state
 from app.bot.handlers.register import register_all
+from app.shared.config import get_settings
+from app.shared.log import setup_logging
 
 #
 

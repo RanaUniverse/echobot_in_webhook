@@ -12,12 +12,12 @@ import logging
 from telegram import Update
 from telegram.error import InvalidToken, NetworkError
 
-from . import storage
-from . import state
-from .builder import build_app
-from .types import BotApplication
 from app.shared.config import get_settings
+
+from . import state, storage
+from .builder import build_app
 from .notifications import notify, notify_startup
+from .types import BotApplication
 
 #
 

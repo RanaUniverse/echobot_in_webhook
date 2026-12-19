@@ -4,8 +4,7 @@ app/bot/handlers/commands.py
 Here different commands will be stayes for users only
 """
 
-from telegram import Update, ForceReply
-
+from telegram import ForceReply, Update
 from telegram.ext import ContextTypes
 
 #

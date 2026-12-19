@@ -6,7 +6,6 @@ Different types of import is here
 
 from typing import Any, TypeAlias
 
-
 from telegram.ext import Application
 
 #

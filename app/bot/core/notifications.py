@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from telegram.error import NetworkError
 
 from app.shared.config import get_settings
+
 from .types import BotApplication
 
 #

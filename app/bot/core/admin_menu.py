@@ -7,8 +7,8 @@ import logging
 
 from telegram import BotCommand, BotCommandScopeChat
 
-
 from app.shared.config import get_settings
+
 from .types import BotApplication
 
 #
@@ -25,9 +25,9 @@ async def set_admin_menu(app: BotApplication) -> None:
             [
                 BotCommand("admin", "Admin command list"),
                 BotCommand("bot_list", "Show all bots"),
+                BotCommand("bot_clone", "Add a bot: name token"),
                 BotCommand("bot_start", "Start a bot: name"),
                 BotCommand("bot_stop", "Stop a bot: name"),
-                BotCommand("bot_clone", "Add a bot: name token"),
             ],
             scope=BotCommandScopeChat(settings.bot_owner_user_id),
         )

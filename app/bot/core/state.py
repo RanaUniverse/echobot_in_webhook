@@ -6,9 +6,7 @@ state.py work, because every file that imports state sees the same objects:
 """
 
 import asyncio
-
 from collections.abc import Callable
-
 
 from .types import BotApplication
 

@@ -8,14 +8,12 @@ It does not know which handlers exist; the caller passes them in.
 
 from collections.abc import Callable
 
-
 from telegram.constants import ParseMode
 from telegram.ext import ApplicationBuilder, Defaults
 
+from app.shared.config import BotConfig, get_settings
 
 from .types import BotApplication
-
-from app.shared.config import BotConfig, get_settings
 
 settings = get_settings()
 

@@ -8,3 +8,8 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "python-telegram-bot>=22.8",
 ]
+
+[dependency-groups]
+dev = [
+    "isort>=9.0.2",
+]
